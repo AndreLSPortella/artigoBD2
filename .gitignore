@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+
+# base publica original e derivados (nao versionados)
+dados/car_prices.csv
+dados/car_prices_limpo.csv
+dados/car_prices_limpo.csv.zip
+
+# saidas geradas pela avaliacao
+resultados/
+metricas_modelo.json
+relatorio_limpeza.json
