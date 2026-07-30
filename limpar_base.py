@@ -78,7 +78,8 @@ df = df[df["transmission"].isin(["automatic", "manual"])].copy()
 apos_cambio = len(df)
 
 df = df[
-    df["sellingprice"].between(500, 200_000)
+    df["year"].between(1990, 2015)
+    & df["sellingprice"].between(500, 200_000)
     & df["odometer"].between(1, 500_000)
 ].copy()
 apos_limites = len(df)
