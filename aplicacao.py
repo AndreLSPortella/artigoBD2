@@ -35,17 +35,21 @@ def selecionar_opcao(rotulo, sugestoes, dominio):
             print(", ".join(sugestoes))
             continue
 
+        if not entrada:
+            continue
+
         if entrada in dominio:
             return entrada
 
-        achadas = [o for o in sugestoes if entrada and entrada in o][:10]
-        if not achadas:
-            achadas = get_close_matches(entrada, sugestoes, n=5, cutoff=0.5)
-
-        if achadas:
-            print(f"opcao nao encontrada. sugestoes: {', '.join(achadas)}")
+        # aceita qualquer valor: mostra parecidos como referencia e relaxa a busca
+        parecidos = [o for o in sugestoes if entrada in o][:5]
+        if not parecidos:
+            parecidos = get_close_matches(entrada, sugestoes, n=3, cutoff=0.5)
+        if parecidos:
+            print(f"'{entrada}' nao consta (parecidos: {', '.join(parecidos)}); usando assim mesmo, a busca sera relaxada.")
         else:
-            print("opcao nao encontrada.")
+            print(f"'{entrada}' nao consta na base; usando assim mesmo, a busca sera relaxada.")
+        return entrada
 
 
 def ler_inteiro(rotulo, ref_min, ref_max):
