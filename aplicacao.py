@@ -2,7 +2,7 @@ import sqlite3
 from difflib import get_close_matches
 from pathlib import Path
 
-from estimador_knn import escala_ano_km, estimar
+from estimador_knn import escala_ano_km, estimar, NIVEIS
 
 RAIZ = Path(__file__).resolve().parent
 BANCO = RAIZ / "dados" / "veiculos.db"
@@ -88,27 +88,40 @@ def buscar_opcoes(conexao, coluna, filtros=None):
     return [linha[0] for linha in conexao.execute(consulta, valores)]
 
 
-def limites_ano_km(conexao, filtros):
-    where, valores = construir_filtro(filtros)
-    consulta = (
-        "SELECT MIN(ano), MAX(ano), MIN(quilometragem_km), MAX(quilometragem_km)"
-        f" FROM veiculos{where}"
-    )
-    return conexao.execute(consulta, valores).fetchone()
+def limites_relaxados(conexao, categoricos):
+    # limites de ano/km no nivel mais especifico que tenha registros,
+    # seguindo a mesma ordem de relaxamento do estimador
+    for campos in NIVEIS:
+        filtros = {c: categoricos[c] for c in campos}
+        where = " AND ".join(f"{c} = ?" for c in filtros)
+        linha = conexao.execute(
+            "SELECT MIN(ano), MAX(ano), MIN(quilometragem_km), MAX(quilometragem_km), COUNT(*)"
+            f" FROM veiculos WHERE {where}",
+            list(filtros.values()),
+        ).fetchone()
+        if linha[4]:
+            return campos, linha[0], linha[1], linha[2], linha[3]
+    linha = conexao.execute(
+        "SELECT MIN(ano), MAX(ano), MIN(quilometragem_km), MAX(quilometragem_km) FROM veiculos"
+    ).fetchone()
+    return [], linha[0], linha[1], linha[2], linha[3]
 
 
 def realizar_previsao(conexao, escala):
-    filtros = {}
+    categoricos = {}
     for coluna in ("fabricante", "modelo", "versao", "carroceria", "cambio"):
-        filtros[coluna] = selecionar_opcao(
-            coluna, buscar_opcoes(conexao, coluna, filtros)
-        )
+        # todas as categorias sao livres; as opcoes existentes servem de referencia
+        categoricos[coluna] = selecionar_opcao(coluna, buscar_opcoes(conexao, coluna))
 
-    ano_min, ano_max, km_min, km_max = limites_ano_km(conexao, filtros)
+    campos_ref, ano_min, ano_max, km_min, km_max = limites_relaxados(conexao, categoricos)
+    if len(campos_ref) < 5:
+        base = ", ".join(campos_ref) or "media geral"
+        print(f"combinacao exata sem registros; comparaveis obtidos por {base}.")
+
     ano = ler_inteiro("ano", int(ano_min), int(ano_max))
     quilometragem = ler_inteiro("quilometragem em km", int(km_min), int(km_max))
 
-    dados = {**filtros, "ano": ano, "quilometragem_km": quilometragem}
+    dados = {**categoricos, "ano": ano, "quilometragem_km": quilometragem}
     preco, quantidade, campos = estimar(conexao, dados, escala)
 
     print()
@@ -117,7 +130,7 @@ def realizar_previsao(conexao, escala):
     print(f"media dos {min(quantidade, 7)} veiculos comparaveis mais parecidos")
     print(f"comparaveis encontrados no SQLite: {quantidade}")
     if len(campos) < 5:
-        print("aviso: houve poucos comparaveis; a busca foi relaxada.")
+        print("aviso: estimativa relaxada; baseada em uma combinacao menos especifica.")
     elif quantidade < 10:
         print("aviso: existem poucos veiculos comparaveis na base.")
     print("=" * 52)
