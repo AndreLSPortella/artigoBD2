@@ -14,12 +14,15 @@ def normalizar(texto):
     return texto.strip().lower()
 
 
-def selecionar_opcao(rotulo, opcoes):
-    opcoes = sorted(set(opcoes))
+def selecionar_opcao(rotulo, sugestoes, dominio):
+    # sugestoes: opcoes contextuais (coerentes com as escolhas anteriores)
+    # dominio: todos os valores validos do campo; aceita qualquer um deles
+    sugestoes = sorted(set(sugestoes))
+    dominio = set(dominio)
 
     while True:
-        if len(opcoes) <= 15:
-            print(f"opcoes: {', '.join(opcoes)}")
+        if sugestoes and len(sugestoes) <= 15:
+            print(f"opcoes: {', '.join(sugestoes)}")
 
         entrada = normalizar(
             input(f"{rotulo} (digite ? para listar ou sair para encerrar): ")
@@ -29,18 +32,18 @@ def selecionar_opcao(rotulo, opcoes):
             raise SystemExit
 
         if entrada == "?":
-            print(", ".join(opcoes))
+            print(", ".join(sugestoes))
             continue
 
-        if entrada in opcoes:
+        if entrada in dominio:
             return entrada
 
-        sugestoes = [opcao for opcao in opcoes if entrada and entrada in opcao][:10]
-        if not sugestoes:
-            sugestoes = get_close_matches(entrada, opcoes, n=5, cutoff=0.5)
+        achadas = [o for o in sugestoes if entrada and entrada in o][:10]
+        if not achadas:
+            achadas = get_close_matches(entrada, sugestoes, n=5, cutoff=0.5)
 
-        if sugestoes:
-            print(f"opcao nao encontrada. sugestoes: {', '.join(sugestoes)}")
+        if achadas:
+            print(f"opcao nao encontrada. sugestoes: {', '.join(achadas)}")
         else:
             print("opcao nao encontrada.")
 
@@ -107,11 +110,24 @@ def limites_relaxados(conexao, categoricos):
     return [], linha[0], linha[1], linha[2], linha[3]
 
 
+def opcoes_contextuais(conexao, coluna, filtros):
+    # sugestoes coerentes com o que ja foi escolhido;
+    # se o filtro ficar vazio, relaxa tirando a escolha mais recente
+    chaves = list(filtros)
+    while True:
+        opcoes = buscar_opcoes(conexao, coluna, {c: filtros[c] for c in chaves})
+        if opcoes or not chaves:
+            return opcoes
+        chaves = chaves[:-1]
+
+
 def realizar_previsao(conexao, escala):
     categoricos = {}
     for coluna in ("fabricante", "modelo", "versao", "carroceria", "cambio"):
-        # todas as categorias sao livres; as opcoes existentes servem de referencia
-        categoricos[coluna] = selecionar_opcao(coluna, buscar_opcoes(conexao, coluna))
+        # aceita qualquer valor do campo; sugere so o que faz sentido no contexto
+        sugestoes = opcoes_contextuais(conexao, coluna, categoricos)
+        dominio = buscar_opcoes(conexao, coluna)
+        categoricos[coluna] = selecionar_opcao(coluna, sugestoes, dominio)
 
     campos_ref, ano_min, ano_max, km_min, km_max = limites_relaxados(conexao, categoricos)
     if len(campos_ref) < 5:
