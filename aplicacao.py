@@ -48,9 +48,11 @@ def selecionar_opcao(rotulo, sugestoes, dominio):
             print("opcao nao encontrada.")
 
 
-def ler_inteiro(rotulo, minimo, maximo):
+def ler_inteiro(rotulo, ref_min, ref_max):
+    # os limites servem de referencia, nao de trava:
+    # aceita valores fora da faixa observada, avisando que e extrapolacao
     while True:
-        entrada = normalizar(input(f"{rotulo} [{minimo} a {maximo}]: "))
+        entrada = normalizar(input(f"{rotulo} [referencia: {ref_min} a {ref_max}]: "))
 
         if entrada == "sair":
             raise SystemExit
@@ -61,10 +63,14 @@ def ler_inteiro(rotulo, minimo, maximo):
             print("digite apenas um numero inteiro.")
             continue
 
-        if minimo <= valor <= maximo:
-            return valor
+        if valor <= 0:
+            print("digite um numero positivo.")
+            continue
 
-        print(f"o valor deve estar entre {minimo} e {maximo}.")
+        if valor < ref_min or valor > ref_max:
+            print("aviso: fora da faixa observada; estimativa por extrapolacao (menos apoio).")
+
+        return valor
 
 
 def formatar_dolar(valor):
